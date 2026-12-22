@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ne">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>विभागको दैनिक कार्य विवरण</title>
+  <style>
+    body { font-family: system-ui, Arial, sans-serif; background: #f4f6f9; margin: 0; padding: 20px; }
+    .box { max-width: 820px; margin: 0 auto; background: #fff; padding: 24px; border-radius: 10px; }
+    h1 { margin: 0 0 16px; font-size: 22px; color: #1a73e8; text-align: center; }
+    .bar { display: flex; gap: 10px; margin-bottom: 14px; }
+    input { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 6px; }
+    button { padding: 10px 14px; border: 0; border-radius: 6px; background: #1a73e8; color: #fff; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #ddd; padding: 10px; text-align: left; vertical-align: top; }
+    th { background: #1a73e8; color: #fff; width: 25%; }
+    th:last-child { width: 75%; }
+    @media print { .bar { display: none; } body { background: #fff; padding: 0; } }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>विभागको दैनिक कार्य विवरण</h1>
+    <div class="bar">
+      <input id="q" type="text" placeholder="मिति वा कार्य विवरण खोज्नुहोस्..." oninput="filterRows()">
+      <button onclick="window.print()">प्रिन्ट</button>
+    </div>
+    <table>
+      <thead>
+        <tr><th>मिति</th><th>कार्य विवरण</th></tr>
+      </thead>
+      <tbody id="rows">
+        <tr><td colspan="2">लोड हुँदैछ...</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    const CSV_URL = 'https://docs.google.com/spreadsheets/d/1p4Cce2vTa8NpO3pdWx2GZl5mOl7Up2ltphdI7-3XEoQ/gviz/tq?tqx=out:csv&sheet=Sheet1';
+
+    function parseCSV(text) {
+      const lines = [];
+      let row = [], cell = '', inQuotes = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i], next = text[i + 1];
+        if (ch === '"' && inQuotes && next === '"') { cell += '"'; i++; }
+        else if (ch === '"') { inQuotes = !inQuotes; }
+        else if (ch === ',' && !inQuotes) { row.push(cell); cell = ''; }
+        else if ((ch === '\n' || ch === '\r') && !inQuotes) {
+          if (ch === '\r' && next === '\n') i++;
+          row.push(cell);
+          if (row.some(v => v.trim() !== '')) lines.push(row);
+          row = []; cell = '';
+        } else { cell += ch; }
+      }
+      if (cell.length || row.length) { row.push(cell); lines.push(row); }
+      return lines;
+    }
+
+    fetch(CSV_URL)
+      .then(r => r.text())
+      .then(csv => {
+        const data = parseCSV(csv).slice(1); // Header हटाउने
+        const tbody = document.getElementById('rows');
+        tbody.innerHTML = '';
+        if (!data.length) {
+          tbody.innerHTML = '<tr><td colspan="2">डेटा भेटिएन।</td></tr>';
+          return;
+        }
+        data.forEach(([date, desc]) => {
+          const tr = document.createElement('tr');
+          const td1 = document.createElement('td');
+          const td2 = document.createElement('td');
+          td1.textContent = (date || '').trim();
+          td2.textContent = (desc || '').trim();
+          tr.append(td1, td2);
+          tbody.appendChild(tr);
+        });
+      })
+      .catch(() => {
+        document.getElementById('rows').innerHTML = '<tr><td colspan="2">Sheet लोड गर्न सकिएन (Publish to web जाँच्नुहोस्)।</td></tr>';
+      });
+
+    function filterRows() {
+      const q = document.getElementById('q').value.toLowerCase();
+      document.querySelectorAll('#rows tr').forEach(tr => {
+        tr.style.display = tr.textContent.toLowerCase().includes(q) ? '' : 'none';
+      });
+    }
+  </script>
+</body>
+</html>
